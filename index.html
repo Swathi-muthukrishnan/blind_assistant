@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Blind Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&family=Noto+Sans+Tamil&family=Noto+Sans+Devanagari&family=Noto+Sans+Telugu&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#07080f;--s1:#0c0e1a;--s2:#101525;--b:#18243a;
+  --a1:#3de8ff;--a2:#5b6bff;--g:#2fffa0;--gd:#f7c948;
+  --rd:#ff4d6a;--tx:#cddeff;--mu:#3d5270;--dm:#232f48;
+}
+html,body{height:100%;background:var(--bg);color:var(--tx);
+  font-family:'DM Sans',sans-serif;overflow:hidden;user-select:none;}
+canvas#cv{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+main{position:relative;z-index:1;width:100vw;height:100vh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:1.2rem 1.2rem .8rem;overflow:hidden;}
+
+/* ── LOGO ── */
+.logo{display:flex;flex-direction:column;align-items:center;gap:.3rem;
+  margin-bottom:1rem;flex-shrink:0;}
+.iw{width:60px;height:60px;position:relative;display:flex;align-items:center;justify-content:center;}
+.rg{position:absolute;inset:0;border-radius:50%;border:1.5px solid transparent;}
+.rg1{border-top-color:var(--a1);border-right-color:var(--a2);animation:sp 4s linear infinite;}
+.rg2{inset:8px;border-bottom-color:var(--gd);animation:sp 7s linear infinite reverse;opacity:.7;}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ic{font-size:1.8rem;filter:drop-shadow(0 0 12px var(--a1));z-index:1;}
+.logo h1{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;
+  background:linear-gradient(120deg,var(--a1),var(--a2),var(--gd));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.logo p{font-size:.62rem;color:var(--mu);letter-spacing:.15em;text-transform:uppercase;}
+
+/* ── PHASES ── */
+.phase{display:none;width:100%;max-width:420px;flex-direction:column;align-items:center;gap:.8rem;}
+.phase.on{display:flex;}
+
+/* ── PHASE 1 ── */
+.sep{font-family:'Syne',sans-serif;font-size:.68rem;font-weight:700;color:var(--a1);
+  letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;gap:.5rem;width:100%;}
+.sep::before,.sep::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--a1)40);}
+
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;width:100%;}
+.lc{background:var(--s1);border:1.5px solid var(--b);border-radius:14px;
+  padding:.85rem .7rem;display:flex;flex-direction:column;align-items:center;gap:.22rem;
+  position:relative;overflow:hidden;transition:all .25s ease;}
+.lc::after{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 0%,var(--a1)12,transparent 65%);opacity:0;transition:opacity .25s;}
+
+/* LIT = currently being announced (server-synced highlight) */
+.lc.lit{
+  border-color:var(--gd) !important;
+  box-shadow:0 0 28px #f7c94850 !important;
+  transform:scale(1.06) !important;
+}
+.lc.lit::after{opacity:1 !important;}
+
+/* DONE = selected by user */
+.lc.done{border-color:var(--g);box-shadow:0 0 16px #2fffa030;}
+
+.ln{font-size:.6rem;font-weight:700;color:var(--mu);letter-spacing:.1em;}
+.lf{font-size:1.5rem;line-height:1.2;}
+.lname{font-family:'Syne',sans-serif;font-size:.88rem;font-weight:700;color:var(--tx);}
+.lnat{font-size:.75rem;color:var(--mu);
+  font-family:'Noto Sans Tamil','Noto Sans Devanagari','Noto Sans Telugu',sans-serif;}
+
+.lrow{display:flex;flex-direction:column;align-items:center;gap:.3rem;}
+.lmic{width:54px;height:54px;border-radius:50%;background:var(--s1);border:2px solid var(--b);
+  display:flex;align-items:center;justify-content:center;font-size:1.5rem;position:relative;transition:all .3s;}
+.lmic.on::before{content:'';position:absolute;inset:-7px;border-radius:50%;
+  background:conic-gradient(var(--a1),var(--a2),var(--gd),var(--a1));z-index:-1;animation:sp 2.5s linear infinite;}
+.lmic.on{border-color:var(--a1);box-shadow:0 0 22px #3de8ff35;}
+.lhint{font-size:.74rem;color:var(--mu);text-align:center;min-height:1rem;transition:color .3s;}
+.lhint.ac{color:var(--a1);}
+
+/* ── PHASE 2 ── */
+.badge{display:inline-flex;align-items:center;gap:.4rem;
+  background:var(--s1);border:1px solid var(--b);border-radius:20px;
+  padding:.26rem .85rem;font-size:.7rem;color:var(--mu);align-self:center;}
+.bdot{width:6px;height:6px;border-radius:50%;background:var(--g);
+  box-shadow:0 0 6px var(--g);animation:bk 2s ease infinite;}
+@keyframes bk{50%{opacity:.2}}
+
+.oa{display:flex;flex-direction:column;align-items:center;gap:.5rem;flex-shrink:0;}
+.orb{width:112px;height:112px;border-radius:50%;
+  background:radial-gradient(circle at 38% 35%,#0c1e38,var(--bg));
+  border:2px solid var(--b);display:flex;align-items:center;justify-content:center;
+  font-size:2.6rem;cursor:pointer;position:relative;transition:all .4s;
+  -webkit-tap-highlight-color:transparent;}
+.orb::before{content:'';position:absolute;inset:-8px;border-radius:50%;
+  background:conic-gradient(var(--a1),var(--a2),var(--gd),var(--a1));
+  z-index:-1;opacity:0;animation:sp 3s linear infinite;transition:opacity .4s;}
+.orb:active{transform:scale(.96);}
+.orb.L{border-color:var(--a1);box-shadow:0 0 40px #3de8ff40;transform:scale(1.07);}
+.orb.L::before{opacity:1;}
+.orb.S{border-color:var(--gd);box-shadow:0 0 40px #f7c94840;transform:scale(1.05);}
+.orb.S::before{background:conic-gradient(var(--gd),var(--a1),var(--gd));opacity:1;
+  animation:sp 1.5s linear infinite;}
+.ol{font-size:.72rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--mu);min-height:1rem;transition:color .3s;text-align:center;}
+.ol.L{color:var(--a1);}.ol.S{color:var(--gd);}
+
+.wv{display:flex;align-items:center;gap:3px;height:28px;opacity:0;transition:opacity .3s;flex-shrink:0;}
+.wv.on{opacity:1;}
+.wv span{display:block;width:3px;border-radius:3px;animation:wa 1s ease-in-out infinite alternate;}
+.wv span:nth-child(1){background:var(--a1);height:5px;  animation-delay:0s;}
+.wv span:nth-child(2){background:var(--a2);height:13px; animation-delay:.08s;}
+.wv span:nth-child(3){background:var(--a1);height:22px; animation-delay:.16s;}
+.wv span:nth-child(4){background:var(--gd);height:16px; animation-delay:.24s;}
+.wv span:nth-child(5){background:var(--a2);height:26px; animation-delay:.32s;}
+.wv span:nth-child(6){background:var(--a1);height:14px; animation-delay:.40s;}
+.wv span:nth-child(7){background:var(--gd);height:7px;  animation-delay:.48s;}
+@keyframes wa{from{transform:scaleY(.2);}to{transform:scaleY(1);}}
+
+.tc{width:100%;background:var(--s1);border:1px solid var(--b);border-radius:14px;
+  padding:.75rem .9rem;display:flex;flex-direction:column;gap:.42rem;
+  max-height:140px;overflow-y:auto;scroll-behavior:smooth;flex-shrink:0;}
+.tc::-webkit-scrollbar{width:3px;}
+.tc::-webkit-scrollbar-thumb{background:var(--b);border-radius:3px;}
+.line{display:flex;gap:.4rem;align-items:flex-start;animation:li .3s ease;}
+@keyframes li{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:translateY(0);}}
+.line.u{flex-direction:row-reverse;}
+.av{width:24px;height:24px;border-radius:50%;flex-shrink:0;margin-top:.1rem;
+  background:var(--s2);border:1px solid var(--b);
+  display:flex;align-items:center;justify-content:center;font-size:.65rem;}
+.bb{background:var(--s2);border:1px solid var(--b);border-radius:10px;border-top-left-radius:3px;
+  padding:.4rem .68rem;font-size:.78rem;line-height:1.55;max-width:calc(100% - 32px);
+  font-family:'Noto Sans Tamil','Noto Sans Devanagari','Noto Sans Telugu','DM Sans',sans-serif;}
+.line.u .bb{border-radius:10px;border-top-right-radius:3px;background:#0a1628;border-color:#1a2a44;}
+
+.ls{width:100%;background:var(--s1);border:1px solid var(--b);
+  border-radius:12px;padding:.52rem .82rem;flex-shrink:0;}
+.lsh{font-size:.6rem;font-weight:700;color:var(--mu);letter-spacing:.13em;
+  text-transform:uppercase;margin-bottom:.38rem;display:flex;align-items:center;gap:.35rem;}
+.lsd{width:5px;height:5px;border-radius:50%;background:var(--g);
+  box-shadow:0 0 5px var(--g);animation:bk 1.5s ease infinite;}
+.lt{display:flex;flex-wrap:wrap;gap:.28rem;}
+.tag{background:var(--s2);border:1px solid var(--dm);border-radius:20px;
+  padding:.17rem .52rem;font-size:.65rem;color:var(--a1);
+  display:flex;align-items:center;gap:.2rem;}
+.td{color:var(--mu);font-size:.58rem;}
+
+.ft{font-size:.63rem;color:var(--mu);text-align:center;flex-shrink:0;margin-top:.1rem;}
+
+.toast{position:fixed;bottom:.9rem;left:50%;transform:translateX(-50%) translateY(14px);
+  background:var(--s2);border:1px solid var(--a1);border-radius:10px;
+  padding:.42rem 1rem;font-size:.72rem;color:var(--a1);
+  opacity:0;transition:all .3s;z-index:99;pointer-events:none;white-space:nowrap;}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<main>
+
+  <div class="logo">
+    <div class="iw"><div class="rg rg1"></div><div class="rg rg2"></div><div class="ic">👁️</div></div>
+    <h1>Blind Assistant</h1>
+    <p>Voice · Vision · AI</p>
+  </div>
+
+  <!-- PHASE 1 — Language -->
+  <div class="phase on" id="p1">
+    <div class="sep">Choose Your Language</div>
+    <div class="lgrid">
+      <div class="lc" id="lc-english"><div class="ln">ONE</div>  <div class="lf">🇬🇧</div><div class="lname">English</div><div class="lnat">English</div></div>
+      <div class="lc" id="lc-tamil">  <div class="ln">TWO</div>  <div class="lf">🇮🇳</div><div class="lname">Tamil</div>  <div class="lnat">தமிழ்</div></div>
+      <div class="lc" id="lc-hindi">  <div class="ln">THREE</div><div class="lf">🇮🇳</div><div class="lname">Hindi</div>  <div class="lnat">हिन्दी</div></div>
+      <div class="lc" id="lc-telugu"> <div class="ln">FOUR</div> <div class="lf">🇮🇳</div><div class="lname">Telugu</div> <div class="lnat">తెలుగు</div></div>
+    </div>
+    <div class="lrow">
+      <div class="lmic" id="lmic">🎙️</div>
+      <div class="lhint" id="lhint">Starting…</div>
+    </div>
+  </div>
+
+  <!-- PHASE 2 — Conversation -->
+  <div class="phase" id="p2">
+    <div class="badge"><span class="bdot"></span><span id="blbl">English</span><span style="color:var(--dm)">·</span><span id="bnat" style="font-family:'Noto Sans Tamil','Noto Sans Devanagari',sans-serif"></span></div>
+    <div class="oa">
+      <div class="orb" id="orb" onclick="askQ()"><span id="oe">🎙️</span></div>
+      <div class="ol" id="ol">Tap to Ask</div>
+      <div class="wv" id="wv"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+    <div class="tc" id="tc"></div>
+    <div class="ls">
+      <div class="lsh"><span class="lsd"></span>Live Camera</div>
+      <div class="lt" id="lt"><span style="color:var(--mu);font-size:.68rem">Waiting for camera…</span></div>
+    </div>
+    <div class="ft">Tap orb → Speak your question → Hear answer</div>
+  </div>
+
+</main>
+<div class="toast" id="tst"></div>
+
+<script>
+// ── Particles ──────────────────────────────────────────────────
+(()=>{
+  const c=document.getElementById('cv'),x=c.getContext('2d');let p=[];
+  const rs=()=>{c.width=innerWidth;c.height=innerHeight;};
+  const init=()=>{p=[];for(let i=0;i<110;i++)p.push({
+    x:Math.random()*c.width,y:Math.random()*c.height,
+    r:Math.random()*.8+.2,a:Math.random(),sp:Math.random()*.003+.001,
+    vx:(Math.random()-.5)*.1,vy:(Math.random()-.5)*.1});};
+  const draw=()=>{x.clearRect(0,0,c.width,c.height);p.forEach(s=>{
+    s.a+=s.sp;if(s.a>1)s.a=0;s.x+=s.vx;s.y+=s.vy;
+    if(s.x<0)s.x=c.width;if(s.x>c.width)s.x=0;
+    if(s.y<0)s.y=c.height;if(s.y>c.height)s.y=0;
+    x.globalAlpha=s.a*.6;x.fillStyle='#6ab4ff';
+    x.beginPath();x.arc(s.x,s.y,s.r,0,Math.PI*2);x.fill();
+  });requestAnimationFrame(draw);};
+  window.addEventListener('resize',()=>{rs();init();});rs();init();draw();
+})();
+
+// ── App ────────────────────────────────────────────────────────
+const API = 'http://localhost:5000/api';
+let busy = false;
+let langPollTimer = null;
+let prevLitCard = null;
+
+const LDATA = {
+  english:{label:'English', native:'English', flag:'🇬🇧'},
+  tamil:  {label:'Tamil',   native:'தமிழ்',  flag:'🇮🇳'},
+  hindi:  {label:'Hindi',   native:'हिन्दी', flag:'🇮🇳'},
+  telugu: {label:'Telugu',  native:'తెలుగు', flag:'🇮🇳'},
+};
+
+function toast(m, d=2800){
+  const t = document.getElementById('tst');
+  t.textContent = m; t.classList.add('on');
+  setTimeout(()=>t.classList.remove('on'), d);
+}
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ── Sync card highlight with server state (polls every 120ms) ────
+function startLangPoll(){
+  langPollTimer = setInterval(async ()=>{
+    try{
+      const r = await fetch(`${API}/lang_state`);
+      const d = await r.json();
+      const card = d.current_lang_card;  // "english"|"tamil"|"hindi"|"telugu"|null
+
+      // Update card highlight
+      if(card !== prevLitCard){
+        // Clear old
+        if(prevLitCard) document.getElementById('lc-'+prevLitCard)?.classList.remove('lit');
+        // Set new
+        if(card) document.getElementById('lc-'+card)?.classList.add('lit');
+        prevLitCard = card;
+      }
+
+      // When server says it's time to listen, start listening
+      if(d.listening_lang){
+        stopLangPoll();
+        const hint = document.getElementById('lhint');
+        const lmic = document.getElementById('lmic');
+        hint.textContent = '🎙️  Say your language now…';
+        hint.classList.add('ac');
+        lmic.classList.add('on');
+        listenLang();
+      }
+
+      // If announcing is done and not listening, just keep polling until listening_lang fires
+    } catch(e){
+      // server not ready yet, keep waiting
+    }
+  }, 120);
+}
+
+function stopLangPoll(){
+  if(langPollTimer){ clearInterval(langPollTimer); langPollTimer = null; }
+}
+
+// ── LANGUAGE FLOW ──────────────────────────────────────────────
+async function startFlow(){
+  const hint = document.getElementById('lhint');
+  hint.textContent = 'Connecting to server…';
+
+  // Wait for server
+  let connected = false;
+  for(let i=0; i<15; i++){
+    try{
+      await fetch(`${API}/status`);
+      connected = true; break;
+    } catch(e){
+      await sleep(600);
+    }
+  }
+
+  if(!connected){
+    hint.textContent = '❌ Server not found. Run: python3 server.py';
+    toast('Start the server first!', 6000);
+    return;
+  }
+
+  hint.textContent = 'Announcing languages…';
+
+  // Kick off announcement on server (non-blocking)
+  await fetch(`${API}/announce_languages`, {method:'POST'});
+
+  // Start polling server state to sync card highlights
+  startLangPoll();
+}
+
+async function listenLang(){
+  const hint = document.getElementById('lhint');
+  const lmic = document.getElementById('lmic');
+  try{
+    const r = await fetch(`${API}/listen_language`, {method:'POST'});
+    const d = await r.json();
+    lmic.classList.remove('on');
+
+    if(d.ok && d.language){
+      // Clear all lit states, mark done
+      document.querySelectorAll('.lc').forEach(c=>c.classList.remove('lit'));
+      document.getElementById('lc-'+d.language)?.classList.add('done');
+      hint.textContent = LDATA[d.language].label + ' selected!';
+      hint.classList.remove('ac');
+      await sleep(400);
+      setLang(d.language);
+    } else {
+      hint.textContent = 'Not heard. Listening again…';
+      await sleep(300);
+      hint.classList.add('ac');
+      lmic.classList.add('on');
+      listenLang();
+    }
+  } catch(e){
+    hint.textContent = 'Error. Is server.py running?';
+    toast('Server error');
+  }
+}
+
+async function setLang(lang){
+  try{
+    await fetch(`${API}/set_language`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({language: lang})
+    });
+  } catch(e){ toast('Server error'); return; }
+
+  const m = LDATA[lang] || {label:lang, native:lang, flag:''};
+  document.getElementById('blbl').textContent = m.flag + ' ' + m.label;
+  document.getElementById('bnat').textContent = m.native;
+  document.getElementById('p1').classList.remove('on');
+  document.getElementById('p2').classList.add('on');
+  addMsg('ai', 'Hello! I am ready. Tap the mic button and ask me anything — where is my phone, what is this, and more.');
+  startPoll();
+}
+
+// ── CONVERSATION ───────────────────────────────────────────────
+async function askQ(){
+  if(busy) return;
+  busy = true;
+  setOrb('L');
+  const ub = addMsg('u','🎙️…');
+  try{
+    const lr = await fetch(`${API}/listen`, {method:'POST'});
+    const ld = await lr.json();
+    if(!ld.ok || !ld.transcript){
+      ub.textContent = '(could not hear)';
+      addMsg('ai', "Sorry, didn't hear you. Tap again and speak clearly.");
+      setOrb(''); busy = false; return;
+    }
+    ub.textContent = ld.transcript;
+    setOrb('S');
+    const ar = await fetch(`${API}/ask`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({question: ld.transcript})
+    });
+    const ad = await ar.json();
+    addMsg('ai', ad.answer || "I'm not sure.");
+  } catch(e){
+    addMsg('ai', 'Connection error. Is server.py running?');
+    toast('Server not reachable');
+  }
+  await sleep(400);
+  setOrb(''); busy = false;
+}
+
+function setOrb(s){
+  const o = document.getElementById('orb');
+  const e = document.getElementById('oe');
+  const l = document.getElementById('ol');
+  const w = document.getElementById('wv');
+  o.className = 'orb ' + (s||'');
+  w.className = 'wv ' + (s ? 'on':'');
+  if(s==='L'){ e.textContent='👂'; l.textContent='Listening…'; l.className='ol L'; }
+  else if(s==='S'){ e.textContent='🔊'; l.textContent='Speaking…'; l.className='ol S'; }
+  else { e.textContent='🎙️'; l.textContent='Tap to Ask'; l.className='ol'; }
+}
+
+function addMsg(role, text){
+  const tc = document.getElementById('tc');
+  const d  = document.createElement('div');
+  d.className = 'line ' + (role==='u' ? 'u':'');
+  d.innerHTML = `<div class="av">${role==='u'?'👤':'🤖'}</div><div class="bb">${text}</div>`;
+  tc.appendChild(d); tc.scrollTop = tc.scrollHeight;
+  return d.querySelector('.bb');
+}
+
+// ── LIVE OBJECTS ───────────────────────────────────────────────
+function startPoll(){
+  setInterval(async ()=>{
+    try{
+      const r = await fetch(`${API}/objects`);
+      const d = await r.json();
+      const lt = document.getElementById('lt');
+      if(!d.objects || !d.objects.length){
+        lt.innerHTML = '<span style="color:var(--mu);font-size:.68rem">No objects detected</span>';
+        return;
+      }
+      lt.innerHTML = d.objects.map(o=>
+        `<span class="tag">${o.label}${o.distance>0?`<span class="td">${o.distance}m</span>`:''}</span>`
+      ).join('');
+    } catch(e){}
+  }, 1200);
+}
+
+// ── ON LOAD ────────────────────────────────────────────────────
+window.addEventListener('load', ()=>{
+  setTimeout(startFlow, 500);
+});
+</script>
+</body>
+</html>

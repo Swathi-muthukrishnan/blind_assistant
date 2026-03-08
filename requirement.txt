@@ -1,0 +1,23 @@
+# Blind Assistant — Python Dependencies
+# Install with:
+#   pip3 install -r requirements.txt --break-system-packages
+
+# AI / Computer Vision
+ultralytics>=8.0.0          # YOLO-World object detection (no API key needed)
+opencv-python>=4.9.0        # Camera capture and frame processing
+
+# Web Server
+flask>=3.0.0                # Lightweight backend server
+flask-cors>=4.0.0           # Cross-origin requests
+
+# Voice Input
+SpeechRecognition>=3.10.0   # Speech-to-text (mic input)
+pyaudio>=0.2.13             # Microphone access
+
+# Voice Output
+gTTS>=2.5.0                 # Google Text-to-Speech (Tamil, Hindi, Telugu, English)
+# Piper TTS installed separately for offline English voice:
+# pip3 install piper-tts
+
+# Translation
+deep-translator>=1.11.4     # Translate questions and answers between languages
